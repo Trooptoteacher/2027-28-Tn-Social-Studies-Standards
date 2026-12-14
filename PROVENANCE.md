@@ -4,14 +4,15 @@
 
 | | |
 |---|---|
-| **Title** | Tennessee Social Studies Standards |
+| **Title** | Tennessee Social Studies Standards, Effective 2027-2028 through 2035-2036 School Years (Last Revised: 11/20/2026) |
 | **File** | `source/TN-Social-Studies-Standards-2027-28.pdf` |
-| **Pages** | 269 |
-| **Supplied by** | Sean Reynolds, 2026-08-28, as *"2027-28 NEW Adoption TN Academic Social Studies Standards.pdf"* |
+| **Pages** | 292 |
+| **Supplied by** | Sean Reynolds, 2026-12-14, as *"11-20-26-VI-Q-TN-Academic-Standards-for-Social-Studies-Clean.pdf"* (the State Board of Education's November 20, 2026 meeting packet, item VI.Q, clean copy) |
+| **Official URL** | https://www.tn.gov/content/dam/tn/stateboardofeducation/documents/2026-sbe-meetings/november-20,-2026-sbe-meeting/11-20-26%20VI%20Q%20TN%20Academic%20Standards%20for%20Social%20Studies%20Clean.pdf |
 | **Scope** | K–12, 20 courses, 1,012 standards, SSP.01–SSP.06 per course |
-| **Status** | **Source of truth for all 2027-28 building** (Sean, 2026-08-28) |
-| **Bytes** | 1,888,686 |
-| **SHA-256** | `f62fd21f6a1854e48d9dc3b07c90b4607a95a23efeaa7edfb53595c19e297100` |
+| **Status** | **Source of truth for all 2027-28 building and all new content** (Sean, 2026-12-14: "any new content being created must come from this") |
+| **Bytes** | 1,732,573 |
+| **SHA-256** | `644f61ec07c4cff48707ec0cf5dc446948f78a11d754dd8b5e45f29e1397089e` |
 
 The SHA-256 above is the fingerprint of the exact file Sean supplied. Everything in this repository
 is derived from it, so the chain is only checkable if the document itself can be identified — and
@@ -25,34 +26,53 @@ standard's text to still appear in it character for character; it exits non-zero
 
 ## What the document says about itself
 
-The Introduction (page 2) gives its own review and adoption timeline. Quoted here verbatim because a
-source of truth should carry its own account rather than a summary of one:
+The Introduction (page 2) gives its own review and adoption timeline. Quoted verbatim:
 
 > The Tennessee State Social Studies Standards were reviewed and developed by Tennessee educators,
-> historians, and advocates for social studies education for Tennessee students. […] began with a
-> public review of the then-current standards during summer 2022. After receiving more than 114,000
-> comments, a committee comprised of 21 Tennessee social studies educators spanning elementary
-> through higher education reviewed each standard. […] The revised standards were posted online a
-> second time for public review during spring 2023. Over 80,800 reviews were submitted […] the
-> standards were reviewed by the Social Studies Standards Recommendation Committee (SRC). The
-> 10-member SRC, appointed by the Governor, Lieutenant Governor, and Speaker of the House of
-> Representatives […] finished all of their work on September 28, 2023. These proposed standards
-> will go before the Tennessee State Board of Education on first reading at their November 3. 2023
-> board meeting.
+> historians, and advocates for social studies education for Tennessee students. […] The SRC
+> finished all of their work on September 28, 2023.
 >
-> The final reading and adoption of the revised social studies standards is expected to occur during
-> the state board's February 2024 meeting, and the revised social studies standards will be
-> implemented in the 2027-2028 school year.
+> The Tennessee State Board of Education approved the standards on final reading during their
+> quarterly meeting in February 2024, and implementation of standards will begin in the 2027-28
+> school year. Technical, non-substantive revisions were made during the November 2026 quarterly
+> meeting.
 
-Two things follow from that paragraph, and they are recorded here rather than argued:
+So this is the **Board-approved** text, with the November 2026 technical revisions applied. The
+2027-28 implementation date is the document's own, and the cover gives the full window: effective
+2027-28 through 2035-36.
 
-1. **The 2027-28 implementation date is the document's own.** It is not an inference. This is the
-   standards set that takes effect in the 2027-28 school year.
-2. **The document was written before the State Board's February 2024 final reading.** It describes
-   itself in the future tense with respect to adoption. It is being treated as final for building
-   purposes (Sean's call, 2026-08-28, made with this paragraph in front of him).
+## Document history
 
-### If a Board-adopted PDF is obtained later
+| Date | Document | Pages | SHA-256 | Note |
+|---|---|---|---|---|
+| 2026-08-28 | *2027-28 NEW Adoption TN Academic Social Studies Standards.pdf* (pre-adoption draft; its introduction still described the February 2024 vote in the future tense) | 269 | `f62fd21f6a1854e48d9dc3b07c90b4607a95a23efeaa7edfb53595c19e297100` | Superseded 2026-12-14 |
+| 2026-12-14 | SBE November 20, 2026 revision, *Last Revised: 11/20/2026* | 292 | `644f61ec07c4cff48707ec0cf5dc446948f78a11d754dd8b5e45f29e1397089e` | **Current** |
+
+### What changed between the two (measured by the re-parse, not by eye)
+
+- **Same 20 courses, same 1,012 standards, same codes.** No standard was added, dropped or
+  renumbered, and every course's count, geography count and TCA count is unchanged.
+- **167 field changes across the standards** (text, strand, TCA or geography flag): **91 are
+  punctuation, spacing or capitalization only** (e.g., *14th amendment* → *14th Amendment*), and
+  **76 change wording** — almost all copy edits: *Emmitt* → *Emmett* Till (US.75), *President*
+  added before a name (US.17, US.62), acronyms spelled out (US.89 NAFTA and FMLA, US.91 NCLB).
+  `git diff standards/` at the commit that swapped the file is the exact list.
+- **Page numbers moved for every standard** (`sourcePage`); the U.S. History course now runs
+  pp. 236–262.
+- **One anomaly resolved:** AAH.13 now prints its Content Strand (C, E, G, H, P), so the
+  `documentAnomalies` entry for it is gone. The two strand punctuation typos (5.18, TN.03) remain
+  in the source and remain recorded.
+- **Crosswalk:** still 413 colliding codes and 82 of 94 in U.S. History. Two standards whose wording
+  grew now fall below the match threshold and read as retired + new rather than revised:
+  2027-28 **US.89** (Clinton administration; 2026-27 US.91) and **7.57** (2026-27 7.56). Treat both as
+  revisions of their predecessors when carrying an asset; the threshold was not tuned to hide this.
+- **Parser and validator changes this revision needed** (each found by a failing gate, not
+  anticipated): a strand cell set flush against the prose (AAH.13, 3 pt gap); two-column bullet
+  lists that cross a page break (US.27, W.52), regrouped column by column; and the printed page
+  number, which the verbatim window now drops. A planted wording error in AAH.13, US.06 and W.52
+  was still caught after the change.
+
+### If the State Board revises the document again
 
 Do not hand-patch individual standards, and do not diff by eye. Re-run the pipeline:
 

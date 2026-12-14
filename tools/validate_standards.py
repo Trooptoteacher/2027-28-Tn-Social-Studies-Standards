@@ -162,8 +162,16 @@ def check_verbatim(courses):
     # of the standard. Drop strand-only lines before comparing; they are the one
     # thing the parse deliberately lifts out of the prose.
     strand_line = re.compile(r"^(?:C|E|G|H|P|T|TCA)(?:\s*[.,]\s*(?:C|E|G|H|P|T|TCA))*\s*[.,]?$")
-    page_text = ["".join(squash(l) for l in p.get_text().split("\n")
-                         if not strand_line.match(l.strip())) for p in doc]
+    # Each page's text opens with its own printed page number. A standard that
+    # crosses a page break reads "...decision and its 142 impact..." in the
+    # joined window unless that number is dropped too.
+    # A strand cell can also sit flush on the end of a prose line (AAH.13 in the
+    # 2026-11-20 revision); strip a trailing run of 3+ strand tokens too.
+    trailing = re.compile(r"\s(?:C|E|G|H|P|T|TCA)(?:\s*,\s*(?:C|E|G|H|P|T|TCA)){2,}\s*,?\s*$")
+    page_text = ["".join(squash(trailing.sub("", l)) for l in p.get_text().split("\n")
+                         if not strand_line.match(l.strip())
+                         and l.strip() != str(n + 1)) for n, p in enumerate(doc)]
+    segmented = []
 
     for _, c in courses:
         for s in c["standards"]:
@@ -171,12 +179,36 @@ def check_verbatim(courses):
             needle = squash(s["text"])
             p = s["sourcePage"] - 1
             window = "".join(page_text[max(0, p - 1):min(len(page_text), p + 2)])
+            if needle not in window and "•" in s["text"]:
+                # A two-column bullet list that crosses a page break has no
+                # single contiguous run in the PDF text stream (US.27, W.52 in
+                # the 2026-11-20 revision); the parser regroups it by column.
+                # Then the stem and EVERY bullet must each appear verbatim in
+                # the window. Reported below, so it is never silent.
+                # A bullet that itself wraps across the break is split by the
+                # other column's bullets; cut each found bullet out of the window
+                # and look again, so only the document's own text can close it.
+                parts = [squash(x) for x in s["text"].split("•") if squash(x)]
+                w, left = window, list(parts)
+                for _ in range(len(parts)):
+                    found = [p_ for p_ in left if p_ in w]
+                    if not found:
+                        break
+                    for p_ in found:
+                        w = w.replace(p_, "", 1)
+                    left = [p_ for p_ in left if p_ not in found]
+                if not left:
+                    segmented.append(f"{c['course']} {s['code']}")
+                    continue
             if needle not in window:
                 block(f"{c['course']} {s['code']}: text does not appear verbatim "
                       f"in the source PDF near page {s['sourcePage']}")
         for pr in c["practices"]:
             if not any(squash(pr["text"]) in t for t in page_text):
                 block(f"{c['course']} {pr['code']}: practice text not found in the source PDF")
+    if segmented:
+        print(f"  NOTE  verified bullet by bullet (two-column list across a page break): "
+              f"{', '.join(segmented)}")
 
 
 def main():
