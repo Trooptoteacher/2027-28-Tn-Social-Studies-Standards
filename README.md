@@ -1,7 +1,7 @@
 # 2027-28 Tennessee Social Studies Academic Standards — Source of Truth
 
 Canonical, machine-readable copies of the Tennessee Academic Standards for Social Studies that take
-effect in the **2027-28 school year**, parsed **verbatim from the official TDOE PDF**. One place, so
+effect in the **2027-28 school year**, parsed **verbatim from the official PDF**: the State Board of Education's *Tennessee Social Studies Standards, Effective 2027-2028 through 2035-2036 School Years*, **Last Revised 11/20/2026** (see [`PROVENANCE.md`](PROVENANCE.md)). **All new content is built from this document.** One place, so
 every skill, build, crosswalk and app surface references the same standards.
 
 **Valid year:** 2027-28 — the revised standards. The standards in force *through* 2026-27 live in
@@ -135,12 +135,12 @@ codes must be gapless, or it exits non-zero.
 
 | Course | 2026-27 | 2027-28 | unchanged | revised | retired | new | code moved |
 |---|---|---|---|---|---|---|---|
-| U.S. History | 95 | 94 | 23 | 62 | 10 | 9 | **75** |
-| World History | 89 | 76 | 27 | 28 | 34 | 21 | 52 |
+| U.S. History | 95 | 94 | 23 | 61 | 11 | 10 | **74** |
+| World History | 89 | 76 | 26 | 29 | 34 | 21 | 52 |
 | Government & Civics | 35 | 47 | 9 | 16 | 10 | 22 | 25 |
 | Tennessee History | 64 | 67 | 37 | 25 | 2 | 5 | 62 |
 | Grade 6 | 62 | 62 | 22 | 35 | 5 | 5 | 35 |
-| Grade 7 | 65 | 65 | 30 | 29 | 6 | 6 | 45 |
+| Grade 7 | 65 | 65 | 29 | 29 | 7 | 7 | 44 |
 | Grade 8 | 75 | 74 | 12 | 34 | 29 | 28 | 44 |
 
 `unchanged` means the text is the same standard, **which does not mean the code is the same** —

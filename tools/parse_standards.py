@@ -147,9 +147,17 @@ def lines_with_style(page):
         # this: the strand column's left edge moves with the cell's width.
         best = None
         for k in range(len(mine) - 1, 0, -1):
+            tail = norm(" ".join(w[4] for w in mine[k:]))
             if mine[k][0] - mine[k - 1][2] < COLUMN_GAP_PT:
-                continue
-            if match_strand(norm(" ".join(w[4] for w in mine[k:])), size):
+                # The 2026-11-20 revision sets AAH.13's strand cell flush
+                # against the prose ("...decision and its C, E, G, H, P"), 3pt
+                # apart -- no wider than a word space. Accept a narrow gap only
+                # when the tail starts inside the strand column AND is a run of
+                # three or more comma-separated strand tokens, which no
+                # sentence in this document ends with.
+                if not (mine[k][0] >= x_split and tail.count(",") >= 2):
+                    continue
+            if match_strand(tail, size):
                 best = k
         if best is None:
             return None
@@ -182,7 +190,8 @@ def lines_with_style(page):
                     tail = head  # same styling; only used for size/bold below
             if head_txt:
                 out.append({"text": head_txt, "bold": bool(head[0]["flags"] & 16),
-                            "size": round(head[0]["size"])})
+                            "size": round(head[0]["size"]),
+                            "x": head[0]["bbox"][0], "y": ln["bbox"][1]})
             if tail_txt:
                 out.append({"text": tail_txt, "bold": bool(tail[0]["flags"] & 16),
                             "size": round(tail[0]["size"])})
@@ -209,6 +218,39 @@ def match_strand(text, size):
     return None
 
 
+def reading_order(lines):
+    """A standard's lines as prose, in reading order.
+
+    Within one page the PDF's own order is used unchanged (see the module
+    docstring for why lines are never re-sorted by y). The exception is a
+    TWO-COLUMN bullet list that crosses a page break, which the 2026-11-20
+    revision has and the 2024 draft did not (US.27, W.52). There the stream
+    order splices the next page's left-column tail onto the end of the right
+    column ("Cordell Hull's involvement in the • Division of Germany ...
+    creation of the United Nations"). Only in that case are the bullets
+    regrouped column by column -- left column first, then right, each in
+    page-then-y order -- which is how the 2024 draft's single-page lists already
+    read. A wrapped bullet's continuation line joins the bullet it is indented
+    under.
+    """
+    if len({ln["page"] for ln in lines}) < 2 or not any(ln["t"].startswith("•") for ln in lines):
+        return [ln["t"] for ln in lines]
+    stem, items = [], []
+    for ln in lines:
+        if ln["t"].startswith("•"):
+            items.append({"col": ln["x"], "page": ln["page"], "y": ln["y"], "parts": [ln["t"]]})
+        elif not items:
+            stem.append(ln["t"])
+        else:
+            near = [it for it in items if it["col"] < ln["x"] <= it["col"] + 30]
+            (near[-1] if near else items[-1])["parts"].append(ln["t"])
+    cols = sorted({round(it["col"] / 40) for it in items})
+    if len(cols) < 2:
+        return [ln["t"] for ln in lines]
+    items.sort(key=lambda it: (cols.index(round(it["col"] / 40)), it["page"], it["y"]))
+    return stem + [" ".join(it["parts"]) for it in items]
+
+
 def parse_course(doc, pfx, start, end):
     code_re = re.compile(r"^" + re.escape(pfx) + r"\.(\d{2,3})$")
     practices, standards = [], []
@@ -222,7 +264,7 @@ def parse_course(doc, pfx, start, end):
         nonlocal cur, cur_kind
         if cur is None:
             return
-        text = re.sub(r"\s+", " ", " ".join(cur["lines"])).strip()
+        text = re.sub(r"\s+", " ", " ".join(reading_order(cur["lines"]))).strip()
         if cur_kind == "ssp":
             if not any(p["code"] == cur["code"] for p in practices):
                 practices.append({"code": cur["code"], "text": text})
@@ -308,7 +350,8 @@ def parse_course(doc, pfx, start, end):
             elif in_overview:
                 overview = (overview + " " + t).strip()
             elif cur is not None:
-                cur["lines"].append(t)
+                cur["lines"].append({"t": t, "x": ln.get("x", 0), "y": ln.get("y", 0),
+                                     "page": pno})
             else:
                 orphans.append({"page": pno + 1, "text": t})
     flush()
