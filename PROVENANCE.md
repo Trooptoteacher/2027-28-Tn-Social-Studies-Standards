@@ -62,15 +62,39 @@ So this is the **Board-approved** text, with the November 2026 technical revisio
 - **One anomaly resolved:** AAH.13 now prints its Content Strand (C, E, G, H, P), so the
   `documentAnomalies` entry for it is gone. The two strand punctuation typos (5.18, TN.03) remain
   in the source and remain recorded.
-- **Crosswalk:** still 413 colliding codes and 82 of 94 in U.S. History. Two standards whose wording
-  grew now fall below the match threshold and read as retired + new rather than revised:
-  2027-28 **US.89** (Clinton administration; 2026-27 US.91) and **7.57** (2026-27 7.56). Treat both as
-  revisions of their predecessors when carrying an asset; the threshold was not tuned to hide this.
+- **Crosswalk:** still 413 colliding codes and 82 of 94 in U.S. History. One standard whose wording
+  grew now falls below the match threshold and reads as retired + new rather than revised:
+  2027-28 **US.89** (Clinton administration; 2026-27 US.91). Treat it as a revision of its
+  predecessor when carrying an asset; the threshold was not tuned to hide this. (**7.57** was listed
+  here too until 2026-12-22. Its "growth" was the leaked footnote below, not a wording change: with the
+  footnote removed it matches 2026-27 7.56 exactly.)
 - **Parser and validator changes this revision needed** (each found by a failing gate, not
   anticipated): a strand cell set flush against the prose (AAH.13, 3 pt gap); two-column bullet
   lists that cross a page break (US.27, W.52), regrouped column by column; and the printed page
   number, which the verbatim window now drops. A planted wording error in AAH.13, US.06 and W.52
   was still caught after the change.
+
+### Footnote fix (2026-12-22, same document, no text change by the State Board)
+
+The PDF prints one footnote on three pages (pp. 43, 80, 115): the Gulf of Mexico / Gulf of America
+note. The parser read it as standard text. Two defects, six standards:
+
+- **The reference mark fused onto the word.** 2.15, 5.39 and 7.54 read "Gulf of Mexico1/2/3". The
+  mark is a superscript span; it is now dropped from the text.
+- **The note was appended to the next standard on the page.** 2.17, 5.42 and 7.57 ended with
+  "1/2/3 On February 9, 2025, following Executive Order 14172, ...". The note sits at the foot of
+  the page under a small plain numeral; lines from there down are now kept out of the prose.
+
+Nothing is lost: the note is kept verbatim in the marked standard's new `footnotes` list
+(`{marker, text, sourcePage}`), on 2.15, 5.39 and 7.54. The fix changes exactly those six `text`
+fields plus three `footnotes` entries; every other standard is byte-identical. Two gates now hold it:
+`parse_standards.py` fails a parse that leaves a fused mark or note text in a standard, and
+`validate_standards.py` blocks the same pattern independently (it caught all six in the pre-fix
+files) and reads the PDF without superscript numerals for the `--verbatim` check. The crosswalk was
+rebuilt: 7.56 → 7.57 is now **unchanged** (it had read as one retired standard plus one new one).
+
+Downstream: every pin of this repo taken before this fix carries the six bad texts. Re-pin per the
+rule below.
 
 ### If the State Board revises the document again
 
