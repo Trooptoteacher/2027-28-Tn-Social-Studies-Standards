@@ -33,6 +33,9 @@ REQUIRED_COURSE_FIELDS = ["course", "title", "level", "standardsPrefix", "standa
 REQUIRED_STANDARD_FIELDS = ["code", "text", "strand", "strandRaw", "geo", "tca",
                             "era", "eraOverview", "cluster", "sourcePage"]
 
+# A letter with a digit fused on ("Mexico2"), a numeral opening a dated note, or the note's own words.
+FOOTNOTE_LEAK = re.compile(r"[A-Za-z]\d{1,2}\b|(^|[.)\s])\d{1,2} On [A-Z][a-z]+ \d|Board on Geographic Names")
+
 blockers, warnings = [], []
 
 
@@ -90,6 +93,16 @@ def check_course(path, c):
 
         if not s.get("text", "").strip():
             block(f"{name} {code}: empty standard text")
+        # A page footnote must never become part of a standard. The 2026-11-20 PDF
+        # prints the Gulf of America note at the foot of three pages; read as prose,
+        # its mark fused onto a word ("Gulf of Mexico2") and its text was appended to
+        # 2.17, 5.42 and 7.57. Notes live in the standard's "footnotes" list instead.
+        leak = FOOTNOTE_LEAK.search(s.get("text", ""))
+        if leak:
+            block(f"{name} {code}: footnote mark or text in the standard: {leak.group(0)!r}")
+        for fn in s.get("footnotes", []):
+            if not (re.fullmatch(r"\d{1,2}", str(fn.get("marker", ""))) and fn.get("text", "").strip()):
+                block(f"{name} {code}: malformed footnote {fn!r}")
         bad = set(s.get("strand", [])) - LEGAL_STRANDS
         if bad:
             block(f"{name} {code}: illegal strand letters {sorted(bad)}")
@@ -168,7 +181,16 @@ def check_verbatim(courses):
     # A strand cell can also sit flush on the end of a prose line (AAH.13 in the
     # 2026-11-20 revision); strip a trailing run of 3+ strand tokens too.
     trailing = re.compile(r"\s(?:C|E|G|H|P|T|TCA)(?:\s*,\s*(?:C|E|G|H|P|T|TCA)){2,}\s*,?\s*$")
-    page_text = ["".join(squash(trailing.sub("", l)) for l in p.get_text().split("\n")
+    # A footnote reference mark is a superscript numeral ("Gulf of Mexico" + "2"). The
+    # parser keeps the mark out of the standard and records the note in "footnotes",
+    # so the page is read here without superscript numerals as well.
+    def page_lines(p):
+        for blk in p.get_text("dict")["blocks"]:
+            for ln in blk.get("lines", []):
+                yield "".join(sp["text"] for sp in ln["spans"]
+                              if not (sp["flags"] & 1 and re.fullmatch(r"\d{1,2}", sp["text"].strip())))
+
+    page_text = ["".join(squash(trailing.sub("", l)) for l in page_lines(p)
                          if not strand_line.match(l.strip())
                          and l.strip() != str(n + 1)) for n, p in enumerate(doc)]
     segmented = []

@@ -62,6 +62,7 @@ STRAND_LOOSE = re.compile(r"^" + STRAND_TOKEN + r"(?:\s*[.,]\s*" + STRAND_TOKEN 
 # Strand letters left stranded on the end of a standard's text: either a bare
 # "TCA", or a run of two or more strand tokens. Catches a wrapped strand cell
 # whose tail was read as prose.
+FOOTNOTE_LEAK = re.compile(r"[A-Za-z]\d{1,2}\b|(^|[.)\s])\d{1,2} On [A-Z][a-z]+ \d|Board on Geographic Names")
 TRAILING_STRAND = re.compile(
     r"(?:^|\s)(?:TCA$|" + STRAND_TOKEN + r"(?:\s*,\s*" + STRAND_TOKEN + r")+\s*$)")
 
@@ -120,6 +121,54 @@ STRAND_COL_FRACTION = 0.75
 COLUMN_GAP_PT = 5.0
 
 
+# Footnotes. The 2026-11-20 revision prints a footnote on three pages (the Gulf of
+# Mexico / Gulf of America note). Its two parts are styled unlike any standard text:
+#   * the reference mark in the standard is a SUPERSCRIPT span (PyMuPDF flag bit 1),
+#     e.g. "Gulf of Mexico" + superscript "2";
+#   * the note itself opens with a small (< 8pt) plain numeral at the foot of the page,
+#     followed by 10pt prose.
+# Read as ordinary lines, the mark fused onto the word ("Gulf of Mexico2") and the note
+# was appended to whichever standard was open when the parser reached the page foot
+# (2.17, 5.42, 7.57). Both are now taken out of the standard text and kept, verbatim,
+# in the standard's "footnotes" list, so nothing the State Board printed is lost.
+FOOTNOTE_MARK_MAX_PT = 8.0
+SUPERSCRIPT_FLAG = 1
+
+
+def footnote_top(page):
+    """y of the first footnote numeral at the foot of the page, or None."""
+    tops = []
+    for blk in page.get_text("dict")["blocks"]:
+        for ln in blk.get("lines", []):
+            sp = ln["spans"]
+            if (sp and re.fullmatch(r"\d{1,2}", sp[0]["text"].strip())
+                    and sp[0]["size"] < FOOTNOTE_MARK_MAX_PT
+                    and not sp[0]["flags"] & SUPERSCRIPT_FLAG
+                    and sp[0]["bbox"][1] > page.rect.height / 2):
+                tops.append(sp[0]["bbox"][1])
+    return min(tops) if tops else None
+
+
+def page_footnotes(page):
+    """{marker: verbatim note text} for the notes printed at the foot of the page."""
+    top = footnote_top(page)
+    if top is None:
+        return {}
+    notes, cur = {}, None
+    for blk in page.get_text("dict")["blocks"]:
+        for ln in blk.get("lines", []):
+            if ln["bbox"][1] < top - 1:
+                continue
+            for sp in ln["spans"]:
+                t = sp["text"]
+                if sp["size"] < FOOTNOTE_MARK_MAX_PT and re.fullmatch(r"\d{1,2}", t.strip()):
+                    cur = t.strip()
+                    notes[cur] = ""
+                elif cur is not None:
+                    notes[cur] += " " + t
+    return {k: norm(v) for k, v in notes.items()}
+
+
 def lines_with_style(page):
     """Every non-empty line on the page, in the PDF's own reading order.
 
@@ -168,11 +217,17 @@ def lines_with_style(page):
             return None
         return head_txt, tail_txt
 
+    foot = footnote_top(page)
     for blk in page.get_text("dict")["blocks"]:
         if blk.get("type") != 0:
             continue
         for ln in blk.get("lines", []):
-            spans = ln["spans"]
+            if foot is not None and ln["bbox"][1] >= foot - 1:
+                continue  # the page's footnotes, read separately by page_footnotes()
+            marks = [sp["text"].strip() for sp in ln["spans"]
+                     if sp["flags"] & SUPERSCRIPT_FLAG and re.fullmatch(r"\d{1,2}", sp["text"].strip())]
+            spans = [sp for sp in ln["spans"]
+                     if not (sp["flags"] & SUPERSCRIPT_FLAG and re.fullmatch(r"\d{1,2}", sp["text"].strip()))]
             if not spans:
                 continue
             cut = len(spans)
@@ -191,7 +246,7 @@ def lines_with_style(page):
             if head_txt:
                 out.append({"text": head_txt, "bold": bool(head[0]["flags"] & 16),
                             "size": round(head[0]["size"]),
-                            "x": head[0]["bbox"][0], "y": ln["bbox"][1]})
+                            "x": head[0]["bbox"][0], "y": ln["bbox"][1], "marks": marks})
             if tail_txt:
                 out.append({"text": tail_txt, "bold": bool(tail[0]["flags"] & 16),
                             "size": round(tail[0]["size"])})
@@ -282,6 +337,7 @@ def parse_course(doc, pfx, start, end):
                 "eraOverview": cur["overview"],
                 "cluster": cur["topic"] or cur["era"],
                 "sourcePage": cur["page"],
+                **({"footnotes": cur["footnotes"]} if cur.get("footnotes") else {}),
             })
         cur, cur_kind = None, None
 
@@ -352,6 +408,12 @@ def parse_course(doc, pfx, start, end):
             elif cur is not None:
                 cur["lines"].append({"t": t, "x": ln.get("x", 0), "y": ln.get("y", 0),
                                      "page": pno})
+                for mk in ln.get("marks", []):
+                    note = page_footnotes(doc[pno]).get(mk)
+                    if note is None:
+                        orphans.append({"page": pno + 1, "text": f"footnote mark {mk} with no note"})
+                    elif not any(f["marker"] == mk for f in cur.setdefault("footnotes", [])):
+                        cur["footnotes"].append({"marker": mk, "text": note, "sourcePage": pno + 1})
             else:
                 orphans.append({"page": pno + 1, "text": t})
     flush()
@@ -430,6 +492,12 @@ def main():
         bled = [s["code"] for s in c["standards"] if TRAILING_STRAND.search(s["text"])]
         if bled:
             failures.append(f"{pfx}: strand letters left in standard text for {bled}")
+
+        # A footnote that leaked into a standard: its mark fused onto a word
+        # ("Gulf of Mexico2") or its note text appended to the prose.
+        leaked = [s["code"] for s in c["standards"] if FOOTNOTE_LEAK.search(s["text"])]
+        if leaked:
+            failures.append(f"{pfx}: footnote text or mark left in standard text for {leaked}")
 
         has_strand_col = any(s["strand"] for s in c["standards"])
         for s in c["standards"]:
